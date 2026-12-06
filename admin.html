@@ -88,7 +88,7 @@
   <div class="wrap">
     <div class="eyebrow">Radical Rest &amp; Renewal</div>
     <h1>Manage <em>registrations</em></h1>
-    <p class="sub">View everyone who has registered, add people directly, and release a room when a registration is cancelled. Cancelling a registration here makes its room available again right away.</p>
+    <p class="sub">View everyone who has registered, add people directly, edit their details, and release a room when a registration is cancelled. Cancelling a registration here makes its room available again right away.</p>
 
     <!-- Password gate -->
     <div id="gate" class="gate">
@@ -116,8 +116,8 @@
       <div class="error" id="dashError"></div>
 
       <form id="addForm" class="add-panel" hidden autocomplete="off">
-        <h2>Add a registration</h2>
-        <p class="hint">Adds a confirmed registration without Stripe payment (for example, paid by check or a complimentary place). It takes a room immediately.</p>
+        <h2 id="formTitle">Add a registration</h2>
+        <p class="hint" id="formHint">Adds a confirmed registration without Stripe payment (for example, paid by check or a complimentary place). It takes a room immediately.</p>
 
         <h3>Retreat &amp; accommodation</h3>
         <div class="grid">
@@ -437,6 +437,11 @@
 
       var actions = document.createElement('div');
       actions.className = 'reg-actions';
+      var edit = document.createElement('button');
+      edit.className = 'btn btn-ghost btn-sm';
+      edit.textContent = 'Edit';
+      edit.onclick = function () { openEdit(r); };
+      actions.appendChild(edit);
       if (!cancelled) {
         var btn = document.createElement('button');
         btn.className = 'btn btn-ghost btn-sm';
@@ -513,11 +518,85 @@
     document.getElementById('a_accommodation').addEventListener('change', syncGuests);
     syncGuests();
 
+    // The same form is used to add a registration and to edit an existing one.
+    var editingId = null;
+    var ADD_HINT = document.getElementById('formHint').textContent;
+
+    // Remove options added on the fly for values outside the standard lists.
+    function clearDynamicOptions() {
+      Array.prototype.forEach.call(addForm.querySelectorAll('option[data-dynamic]'), function (o) { o.remove(); });
+    }
+    // Make sure a select can show a stored value, adding an option if needed.
+    function ensureOption(select, value, label) {
+      if (value == null || value === '') return;
+      var exists = Array.prototype.some.call(select.options, function (o) { return o.value === String(value); });
+      if (!exists) {
+        var o = document.createElement('option');
+        o.value = String(value);
+        o.textContent = label || String(value);
+        o.setAttribute('data-dynamic', '');
+        select.appendChild(o);
+      }
+    }
+
+    function resetForm() {
+      addForm.reset();
+      clearDynamicOptions();
+      editingId = null;
+      document.getElementById('formTitle').textContent = 'Add a registration';
+      document.getElementById('formHint').textContent = ADD_HINT;
+      document.getElementById('addSubmit').textContent = 'Add registration';
+      showError('addError', '');
+      syncGuests();
+    }
+
+    function openAdd() {
+      resetForm();
+      addForm.hidden = false;
+      addForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function openEdit(r) {
+      resetForm();
+      editingId = r.id;
+      var who = ((r.first_name || '') + ' ' + (r.last_name || '')).trim();
+      document.getElementById('formTitle').textContent = 'Edit registration' + (who ? ' · ' + who : '');
+      document.getElementById('formHint').textContent =
+        'Update any of this registration’s details and save. Its booking status stays the same. ' +
+        'Changing the retreat or accommodation does not check whether the new room is free. ' +
+        'Changes to payment details here do not charge or refund anything in Stripe.';
+      document.getElementById('addSubmit').textContent = 'Save changes';
+
+      ensureOption(addForm.elements.retreat, r.retreat);
+      ensureOption(addForm.elements.accommodation, r.accommodation);
+      ensureOption(addForm.elements.mattress, r.mattress);
+      // Stripe / legacy payment statuses can't be chosen by hand, but are kept if left as-is.
+      var pay = addForm.elements.payment_status;
+      var payValue = r.payment_status || '__none__';
+      ensureOption(pay, payValue,
+        (PAYMENT_LABELS[r.payment_status] || r.payment_status || 'Recorded before online payment') + ' (keep)');
+
+      Array.prototype.forEach.call(addForm.elements, function (el) {
+        if (!el.name) return;
+        if (el.name === 'payment_status') { el.value = payValue; return; }
+        var v = r[el.name];
+        if (el.type === 'checkbox') el.checked = !!v;
+        else el.value = v == null ? '' : String(v);
+      });
+      syncGuests();
+      // syncGuests may adjust occupancy; restore the stored value if it's valid.
+      addForm.elements.occupancy.value = String(r.occupancy || 1);
+      syncGuests();
+
+      addForm.hidden = false;
+      addForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     document.getElementById('addToggle').addEventListener('click', function () {
-      addForm.hidden = !addForm.hidden;
-      if (!addForm.hidden) addForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (!addForm.hidden && editingId == null) { addForm.hidden = true; return; }
+      openAdd();
     });
-    document.getElementById('addCancel').addEventListener('click', function () { addForm.hidden = true; });
+    document.getElementById('addCancel').addEventListener('click', function () { addForm.hidden = true; resetForm(); });
 
     addForm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -528,17 +607,18 @@
         payload[el.name] = el.type === 'checkbox' ? el.checked : el.value;
       });
       var submit = document.getElementById('addSubmit');
+      var isEdit = editingId != null;
+      var idleLabel = isEdit ? 'Save changes' : 'Add registration';
       submit.disabled = true;
-      submit.textContent = 'Adding…';
-      fetch('/api/registrations', {
-        method: 'POST',
+      submit.textContent = isEdit ? 'Saving…' : 'Adding…';
+      fetch(isEdit ? '/api/registrations/' + editingId : '/api/registrations', {
+        method: isEdit ? 'PUT' : 'POST',
         headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
         body: JSON.stringify(payload)
       }).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (b) {
-          if (!res.ok) throw new Error(b.error || 'Could not add the registration.');
-          addForm.reset();
-          syncGuests();
+          if (!res.ok) throw new Error(b.error || (isEdit ? 'Could not save the changes.' : 'Could not add the registration.'));
+          resetForm();
           addForm.hidden = true;
           load(false);
         });
@@ -546,7 +626,7 @@
         showError('addError', err.message);
       }).then(function () {
         submit.disabled = false;
-        submit.textContent = 'Add registration';
+        submit.textContent = editingId != null ? 'Save changes' : idleLabel;
       });
     });
 

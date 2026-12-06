@@ -2,6 +2,7 @@
 //
 //   GET    /api/registrations                 -> list every registration (all fields)
 //   POST   /api/registrations                 -> add a registration manually (no Stripe payment)
+//   PUT    /api/registrations/:id             -> edit one registration's fields
 //   DELETE /api/registrations/:id             -> cancel one registration (frees its room)
 //   DELETE /api/registrations/:id?permanent=1 -> permanently remove a cancelled registration
 //
@@ -16,7 +17,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getDatabase } from "@netlify/database";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { normalizeRegistration, insertRegistration, PENDING_HOLD_MINUTES } from "../lib/registration.mjs";
+import { normalizeRegistration, insertRegistration, updateRegistration, PENDING_HOLD_MINUTES } from "../lib/registration.mjs";
 
 const ADMIN_PAYMENT_STATUSES = ["paid_offline", "unpaid", "complimentary"];
 
@@ -103,6 +104,38 @@ export default async (req: Request, context: Context) => {
         source: "admin",
       });
       return Response.json({ ok: true, id }, { status: 201 });
+    }
+
+    if (req.method === "PUT") {
+      const id = Number(context.params?.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return Response.json({ error: "Invalid registration id." }, { status: 400 });
+      }
+      let body: Record<string, unknown>;
+      try {
+        body = (await req.json()) as Record<string, unknown>;
+      } catch {
+        return Response.json({ error: "Invalid request." }, { status: 400 });
+      }
+      const { errors, values } = normalizeRegistration(body, { strict: false });
+      if (errors.length) return Response.json({ error: errors[0] }, { status: 400 });
+
+      // Admins may set any of the offline payment statuses. Any other value
+      // (e.g. a Stripe "paid" status they left untouched) keeps what's stored.
+      const requested = String(body.payment_status ?? "");
+      const paymentStatus = ADMIN_PAYMENT_STATUSES.includes(requested) ? requested : null;
+      const amountRaw = String(body.amount_paid ?? "").trim();
+      const amountNum = parseInt(amountRaw, 10);
+      const amountPaid = amountRaw !== "" && Number.isFinite(amountNum) && amountNum >= 0 ? amountNum : null;
+
+      const updated = await updateRegistration(db, id, values, {
+        payment_status: paymentStatus,
+        amount_paid: amountPaid,
+      });
+      if (!updated) {
+        return Response.json({ error: "Registration not found." }, { status: 404 });
+      }
+      return Response.json({ ok: true, id });
     }
 
     if (req.method === "DELETE") {
