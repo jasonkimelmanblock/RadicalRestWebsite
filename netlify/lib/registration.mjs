@@ -146,6 +146,49 @@ export async function insertRegistration(db, v, extra) {
   return rows[0].id;
 }
 
+// Update an existing registration's details from normalised values. Booking
+// status (confirmed / awaiting payment / cancelled), Stripe session data and
+// timestamps are preserved. The deposit is only recalculated when the number
+// of guests changes, so older records keep the deposit they were quoted.
+// `pay.payment_status` of null leaves the stored payment status unchanged.
+// Returns true when a row was updated.
+export async function updateRegistration(db, id, v, pay) {
+  const setPay = pay.payment_status != null;
+  const rows = await db.sql`
+    UPDATE registrations SET
+      retreat = ${v.retreat}, accommodation = ${v.accommodation},
+      deposit = CASE WHEN occupancy = ${v.occupancy}::int THEN deposit ELSE ${v.deposit}::int END,
+      price = CASE WHEN occupancy = ${v.occupancy}::int THEN price ELSE ${v.deposit}::int END,
+      occupancy = ${v.occupancy},
+      first_name = ${v.first_name}, last_name = ${v.last_name}, email = ${v.email}, phone = ${v.phone},
+      guest2_first_name = ${v.guest2_first_name}, guest2_last_name = ${v.guest2_last_name},
+      guest2_email = ${v.guest2_email}, guest2_phone = ${v.guest2_phone},
+      guest3_first_name = ${v.guest3_first_name}, guest3_last_name = ${v.guest3_last_name},
+      guest3_email = ${v.guest3_email}, guest3_phone = ${v.guest3_phone},
+      mattress = ${v.mattress}, how_heard = ${v.how_heard}, notes = ${v.notes},
+      date_of_birth = ${v.date_of_birth},
+      emergency_contact_name = ${v.emergency_contact_name},
+      emergency_contact_phone = ${v.emergency_contact_phone},
+      dietary_restrictions = ${v.dietary_restrictions},
+      accommodation_requests = ${v.accommodation_requests},
+      medical_conditions = ${v.medical_conditions},
+      motivation = ${v.motivation}, questions = ${v.questions},
+      commit_full_attendance = ${v.commit_full_attendance},
+      commit_tech_free = ${v.commit_tech_free},
+      waiver_accepted = ${v.waiver_accepted},
+      waiver_accepted_at = CASE WHEN ${v.waiver_accepted}::boolean THEN COALESCE(waiver_accepted_at, now()) ELSE NULL END,
+      payment_status = CASE WHEN ${setPay}::boolean THEN ${pay.payment_status}::text ELSE payment_status END,
+      paid_at = CASE
+        WHEN ${setPay}::boolean AND ${pay.payment_status}::text = 'paid_offline' THEN COALESCE(paid_at, now())
+        WHEN ${setPay}::boolean AND ${pay.payment_status}::text IN ('unpaid', 'complimentary') THEN NULL
+        ELSE paid_at END,
+      amount_paid = ${pay.amount_paid}
+    WHERE id = ${id}
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
 // Rows that currently occupy a room: confirmed registrations plus unpaid ones
 // that are still within their checkout hold window.
 export async function takenCounts(db) {
