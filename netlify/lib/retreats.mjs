@@ -7,6 +7,8 @@ export const RETREATS = [
   "July 31 – August 2, 2026",
   "October 9–11, 2026",
   "December 11–13, 2026",
+  // Unlisted date: only offered through the private link /march19-21.
+  "March 19–21, 2027",
   "May 21–23, 2027",
   "July 16–18, 2027",
   "Sept 3–5, 2027",

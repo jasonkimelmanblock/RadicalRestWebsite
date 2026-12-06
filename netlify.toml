@@ -25,3 +25,15 @@
     X-Frame-Options        = "SAMEORIGIN"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy        = "strict-origin-when-cross-origin"
+
+# Private, unlisted registration link for the March 19–21, 2027 retreat.
+# Serves the regular registration page, which shows only that date.
+[[redirects]]
+  from   = "/march19-21"
+  to     = "/register.html"
+  status = 200
+
+[[headers]]
+  for = "/march19-21"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
