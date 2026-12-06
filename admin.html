@@ -56,6 +56,31 @@
     .empty { font-family:'Crimson Pro',serif; font-style:italic; color:var(--bark); padding:2rem 0; }
     .note { font-family:'Crimson Pro',serif; font-size:.92rem; line-height:1.6; color:var(--bark); background:var(--white); border-left:3px solid var(--wheat); border-radius:0 10px 10px 0; padding:1rem 1.2rem; margin-bottom:2rem; }
     .error { color:#9a3b2c; font-family:'Crimson Pro',serif; margin-top:.8rem; min-height:1.2em; }
+    .tag-paid { background:rgba(63,82,48,.12); color:var(--moss); }
+    .tag-pending { background:rgba(122,160,188,.18); color:#3d6380; }
+    .tag-unpaid { background:rgba(201,169,110,.25); color:var(--bark); }
+    .reg-actions { display:flex; flex-direction:column; gap:.45rem; align-items:flex-end; flex-shrink:0; }
+    details.reg-details { margin-top:.6rem; }
+    details.reg-details summary { cursor:pointer; font-family:'Crimson Pro',serif; font-size:.85rem; letter-spacing:.12em; text-transform:uppercase; color:var(--clay); }
+    .fields { display:grid; grid-template-columns:minmax(150px,max-content) 1fr; gap:.3rem 1rem; margin-top:.7rem; font-family:'Crimson Pro',serif; font-size:.95rem; line-height:1.45; }
+    .fields dt { color:var(--clay); }
+    .fields dd { color:var(--soil); white-space:pre-wrap; word-break:break-word; }
+    .fields .sect { grid-column:1/-1; font-family:'Playfair Display',serif; font-size:.98rem; color:var(--soil); margin-top:.6rem; border-bottom:1px solid var(--straw); padding-bottom:.15rem; }
+
+    /* Add form */
+    .add-panel { background:var(--white); border:1px solid var(--straw); border-radius:14px; padding:1.4rem 1.4rem 1.6rem; margin-bottom:2rem; }
+    .add-panel h2 { font-family:'Playfair Display',serif; font-size:1.3rem; margin-bottom:.3rem; }
+    .add-panel .hint { font-family:'Crimson Pro',serif; color:var(--bark); font-size:.95rem; margin-bottom:1rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.9rem 1rem; }
+    .grid .full { grid-column:1/-1; }
+    .add-panel h3 { font-family:'Playfair Display',serif; font-size:1rem; margin:1.3rem 0 .6rem; color:var(--clay); }
+    .fld label { display:block; font-family:'Crimson Pro',serif; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--clay); margin-bottom:.3rem; }
+    .fld input, .fld select, .fld textarea { width:100%; padding:.6rem .75rem; font-family:'Lora',serif; font-size:.95rem; color:var(--soil); background:var(--cream); border:1px solid var(--wheat); border-radius:8px; }
+    .fld textarea { min-height:70px; resize:vertical; }
+    .fld input:focus, .fld select:focus, .fld textarea:focus { outline:none; border-color:var(--clay); }
+    .checks { display:flex; flex-wrap:wrap; gap:.5rem 1.4rem; font-family:'Crimson Pro',serif; font-size:.98rem; }
+    .checks label { display:flex; align-items:center; gap:.45rem; cursor:pointer; }
+    .form-actions { display:flex; gap:.6rem; margin-top:1.4rem; flex-wrap:wrap; }
     [hidden] { display:none !important; }
   </style>
 </head>
@@ -63,7 +88,7 @@
   <div class="wrap">
     <div class="eyebrow">Radical Rest &amp; Renewal</div>
     <h1>Manage <em>registrations</em></h1>
-    <p class="sub">View everyone who has registered and release a room when a registration is cancelled. Cancelling a registration here makes its room available again right away.</p>
+    <p class="sub">View everyone who has registered, add people directly, and release a room when a registration is cancelled. Cancelling a registration here makes its room available again right away.</p>
 
     <!-- Password gate -->
     <div id="gate" class="gate">
@@ -76,18 +101,104 @@
     <!-- Dashboard -->
     <div id="dash" hidden>
       <div class="note">
-        Bookings still arrive through the registration form as before. Because Netlify cannot tell this site when a form
-        submission is deleted in the Forms dashboard, deleting a submission there will <strong>not</strong> free its room.
-        To make a room available again, cancel the registration here.
+        Website registrations are confirmed only after the deposit is paid through Stripe. While a guest is on the payment
+        page their room is briefly held (“Awaiting payment”); if they don’t finish paying, the hold lapses automatically.
+        Deleting a submission in the Netlify Forms dashboard does <strong>not</strong> free a room — cancel the registration here instead.
       </div>
       <div class="toolbar">
         <div class="meta" id="meta"></div>
         <div style="display:flex; gap:.6rem;">
+          <button class="btn btn-sm" id="addToggle">+ Add registration</button>
           <button class="btn btn-ghost btn-sm" id="refresh">Refresh</button>
           <button class="btn btn-ghost btn-sm" id="lock">Lock</button>
         </div>
       </div>
       <div class="error" id="dashError"></div>
+
+      <form id="addForm" class="add-panel" hidden autocomplete="off">
+        <h2>Add a registration</h2>
+        <p class="hint">Adds a confirmed registration without Stripe payment (for example, paid by check or a complimentary place). It takes a room immediately.</p>
+
+        <h3>Retreat &amp; accommodation</h3>
+        <div class="grid">
+          <div class="fld"><label for="a_retreat">Retreat date *</label><select id="a_retreat" name="retreat" required></select></div>
+          <div class="fld"><label for="a_accommodation">Accommodation *</label>
+            <select id="a_accommodation" name="accommodation" required>
+              <option value="">— Select —</option>
+              <option>Bedroom with ensuite bathroom</option>
+              <option>Bedroom with shared bathroom</option>
+              <option>Glamping tent</option>
+            </select></div>
+          <div class="fld"><label for="a_occupancy">Number of guests</label>
+            <select id="a_occupancy" name="occupancy"><option value="1">1</option><option value="2">2</option><option value="3">3 (ensuite only)</option></select></div>
+          <div class="fld"><label for="a_mattress">Bed preference</label>
+            <select id="a_mattress" name="mattress"><option value="">—</option><option value="queen">One Queen mattress</option><option value="twins">Two Twin mattresses</option></select></div>
+        </div>
+
+        <h3>Primary guest</h3>
+        <div class="grid">
+          <div class="fld"><label for="a_first_name">First name *</label><input id="a_first_name" name="first_name" required></div>
+          <div class="fld"><label for="a_last_name">Last name *</label><input id="a_last_name" name="last_name" required></div>
+          <div class="fld"><label for="a_email">Email *</label><input id="a_email" name="email" type="email" required></div>
+          <div class="fld"><label for="a_phone">Phone</label><input id="a_phone" name="phone" type="tel"></div>
+          <div class="fld"><label for="a_dob">Date of birth</label><input id="a_dob" name="date_of_birth" type="date"></div>
+          <div class="fld"><label for="a_how">How they heard about us</label><input id="a_how" name="how_heard"></div>
+          <div class="fld"><label for="a_ecn">Emergency contact name</label><input id="a_ecn" name="emergency_contact_name"></div>
+          <div class="fld"><label for="a_ecp">Emergency contact phone</label><input id="a_ecp" name="emergency_contact_phone" type="tel"></div>
+        </div>
+
+        <div id="a_guest2" hidden>
+          <h3>Guest 2</h3>
+          <div class="grid">
+            <div class="fld"><label>First name</label><input name="guest2_first_name"></div>
+            <div class="fld"><label>Last name</label><input name="guest2_last_name"></div>
+            <div class="fld"><label>Email</label><input name="guest2_email" type="email"></div>
+            <div class="fld"><label>Phone</label><input name="guest2_phone" type="tel"></div>
+          </div>
+        </div>
+        <div id="a_guest3" hidden>
+          <h3>Guest 3</h3>
+          <div class="grid">
+            <div class="fld"><label>First name</label><input name="guest3_first_name"></div>
+            <div class="fld"><label>Last name</label><input name="guest3_last_name"></div>
+            <div class="fld"><label>Email</label><input name="guest3_email" type="email"></div>
+            <div class="fld"><label>Phone</label><input name="guest3_phone" type="tel"></div>
+          </div>
+        </div>
+
+        <h3>Details</h3>
+        <div class="grid">
+          <div class="fld"><label>Dietary restrictions</label><textarea name="dietary_restrictions"></textarea></div>
+          <div class="fld"><label>Accommodation requests</label><textarea name="accommodation_requests"></textarea></div>
+          <div class="fld"><label>Medical conditions</label><textarea name="medical_conditions"></textarea></div>
+          <div class="fld"><label>Motivation</label><textarea name="motivation"></textarea></div>
+          <div class="fld"><label>Questions</label><textarea name="questions"></textarea></div>
+          <div class="fld"><label>Admin notes</label><textarea name="notes"></textarea></div>
+        </div>
+        <div class="checks" style="margin-top:1rem;">
+          <label><input type="checkbox" name="commit_full_attendance"> Committed to full attendance</label>
+          <label><input type="checkbox" name="commit_tech_free"> Committed to tech-free retreat</label>
+          <label><input type="checkbox" name="waiver_accepted"> Waiver accepted</label>
+        </div>
+
+        <h3>Payment</h3>
+        <div class="grid">
+          <div class="fld"><label for="a_pay">Payment status</label>
+            <select id="a_pay" name="payment_status">
+              <option value="paid_offline">Paid outside Stripe</option>
+              <option value="unpaid">Not yet paid</option>
+              <option value="complimentary">Complimentary</option>
+            </select></div>
+          <div class="fld"><label for="a_amount">Amount paid ($)</label><input id="a_amount" name="amount_paid" type="number" min="0" step="1"></div>
+        </div>
+
+        <div class="error" id="addError"></div>
+        <div class="form-actions">
+          <button class="btn" type="submit" id="addSubmit">Add registration</button>
+          <button class="btn btn-ghost" type="button" id="addCancel">Close</button>
+        </div>
+      </form>
+
       <div id="list"></div>
     </div>
   </div>
@@ -155,10 +266,11 @@
     }
 
     function render(regs, availability) {
-      var active = regs.filter(function (r) { return r.status !== 'cancelled'; });
+      var active = regs.filter(function (r) { return r.status === 'confirmed'; });
+      var pending = regs.filter(function (r) { return r.status === 'pending_payment' && r.hold_active; });
       document.getElementById('meta').textContent =
         active.length + (active.length === 1 ? ' active registration' : ' active registrations') +
-        (regs.length !== active.length ? ' · ' + (regs.length - active.length) + ' cancelled' : '');
+        (pending.length ? ' · ' + pending.length + ' awaiting payment' : '');
 
       // Group by retreat, preserving the order registrations appear in.
       var order = [];
@@ -207,48 +319,145 @@
       });
     }
 
+    var PAYMENT_LABELS = {
+      paid: 'Paid via Stripe', paid_offline: 'Paid outside Stripe', unpaid: 'Not paid',
+      complimentary: 'Complimentary', abandoned: 'Checkout abandoned'
+    };
+
+    function fmtDate(v) {
+      if (!v) return '';
+      var d = new Date(v);
+      return isNaN(d) ? String(v) : d.toLocaleString();
+    }
+    function yesNo(v) { return v ? 'Yes' : 'No'; }
+
+    function statusTags(r) {
+      if (r.status === 'cancelled') return '<span class="tag tag-cancelled">Cancelled</span>';
+      if (r.status === 'pending_payment') {
+        return r.hold_active
+          ? '<span class="tag tag-pending">Awaiting payment</span>'
+          : '<span class="tag tag-cancelled">Payment not completed</span>';
+      }
+      if (r.payment_status === 'paid' || r.payment_status === 'paid_offline') return '<span class="tag tag-paid">Paid</span>';
+      if (r.payment_status === 'complimentary') return '<span class="tag tag-paid">Complimentary</span>';
+      if (r.payment_status === 'unpaid') return '<span class="tag tag-unpaid">Unpaid</span>';
+      return ''; // registrations made before payments were required
+    }
+
+    function fieldList(r) {
+      var items = [];
+      function sect(t) { items.push('<div class="sect">' + escapeHtml(t) + '</div>'); }
+      function f(label, value) {
+        var v = value == null || value === '' ? '—' : value;
+        items.push('<dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(v) + '</dd>');
+      }
+      sect('Booking');
+      f('Retreat', r.retreat);
+      f('Accommodation', r.accommodation);
+      f('Guests', r.occupancy);
+      f('Bed preference', r.mattress);
+      f('How they heard', r.how_heard);
+      sect('Primary guest');
+      f('Name', ((r.first_name || '') + ' ' + (r.last_name || '')).trim());
+      f('Email', r.email);
+      f('Phone', r.phone);
+      f('Date of birth', r.date_of_birth);
+      f('Emergency contact', [r.emergency_contact_name, r.emergency_contact_phone].filter(Boolean).join(' · '));
+      if (Number(r.occupancy) >= 2 || r.guest2_first_name) {
+        sect('Guest 2');
+        f('Name', ((r.guest2_first_name || '') + ' ' + (r.guest2_last_name || '')).trim());
+        f('Email', r.guest2_email);
+        f('Phone', r.guest2_phone);
+      }
+      if (Number(r.occupancy) >= 3 || r.guest3_first_name) {
+        sect('Guest 3');
+        f('Name', ((r.guest3_first_name || '') + ' ' + (r.guest3_last_name || '')).trim());
+        f('Email', r.guest3_email);
+        f('Phone', r.guest3_phone);
+      }
+      sect('About the guest');
+      f('Dietary restrictions', r.dietary_restrictions);
+      f('Accommodation requests', r.accommodation_requests);
+      f('Medical conditions', r.medical_conditions);
+      f('Motivation', r.motivation);
+      f('Questions', r.questions);
+      f('Notes', r.notes);
+      sect('Commitments & waiver');
+      f('Full attendance', yesNo(r.commit_full_attendance));
+      f('Tech-free', yesNo(r.commit_tech_free));
+      f('Waiver accepted', r.waiver_accepted ? 'Yes' + (r.waiver_accepted_at ? ' (' + fmtDate(r.waiver_accepted_at) + ')' : '') : 'No');
+      sect('Payment');
+      f('Deposit due', r.deposit != null ? '$' + r.deposit : '');
+      f('Payment status', PAYMENT_LABELS[r.payment_status] || r.payment_status || 'Recorded before online payment');
+      f('Amount paid', r.amount_paid != null ? '$' + r.amount_paid : '');
+      f('Paid at', fmtDate(r.paid_at));
+      sect('Record');
+      f('Registration ID', r.id);
+      f('Added by', r.source === 'admin' ? 'Admin' : 'Website');
+      f('Created', fmtDate(r.created_at));
+      return '<dl class="fields">' + items.join('') + '</dl>';
+    }
+
     function renderRow(r) {
       var cancelled = r.status === 'cancelled';
+      var lapsed = r.status === 'pending_payment' && !r.hold_active;
       var row = document.createElement('div');
-      row.className = 'reg' + (cancelled ? ' is-cancelled' : '');
+      row.className = 'reg' + (cancelled || lapsed ? ' is-cancelled' : '');
 
       var main = document.createElement('div');
       main.className = 'reg-main';
 
       var name = document.createElement('div');
       name.className = 'reg-name';
-      name.innerHTML = escapeHtml((r.first_name || '') + ' ' + (r.last_name || '')).trim() +
-        (cancelled ? '<span class="tag tag-cancelled">Cancelled</span>' : '');
+      name.innerHTML = escapeHtml(((r.first_name || '') + ' ' + (r.last_name || '')).trim()) + statusTags(r);
 
       var line1 = document.createElement('div');
       line1.className = 'reg-line';
       var n = Number(r.occupancy) || 1;
       var occ = ' · ' + n + (n === 1 ? ' guest' : ' guests');
-      line1.innerHTML = '<span class="accom">' + escapeHtml(r.accommodation) + '</span>' + occ;
+      var extra = [];
+      if (r.guest2_first_name) extra.push(((r.guest2_first_name || '') + ' ' + (r.guest2_last_name || '')).trim());
+      if (r.guest3_first_name) extra.push(((r.guest3_first_name || '') + ' ' + (r.guest3_last_name || '')).trim());
+      line1.innerHTML = '<span class="accom">' + escapeHtml(r.accommodation) + '</span>' + occ +
+        (extra.length ? ' (with ' + escapeHtml(extra.join(', ')) + ')' : '');
 
       var line2 = document.createElement('div');
       line2.className = 'reg-line';
       line2.innerHTML = escapeHtml(r.email || '') + (r.phone ? ' · ' + escapeHtml(r.phone) : '');
 
+      var details = document.createElement('details');
+      details.className = 'reg-details';
+      details.innerHTML = '<summary>All details</summary>' + fieldList(r);
+
       main.appendChild(name);
       main.appendChild(line1);
       main.appendChild(line2);
+      main.appendChild(details);
       row.appendChild(main);
 
+      var actions = document.createElement('div');
+      actions.className = 'reg-actions';
       if (!cancelled) {
         var btn = document.createElement('button');
         btn.className = 'btn btn-ghost btn-sm';
         btn.textContent = 'Cancel · free room';
         btn.onclick = function () { cancelReg(r, btn); };
-        row.appendChild(btn);
+        actions.appendChild(btn);
+      } else {
+        var del = document.createElement('button');
+        del.className = 'btn btn-ghost btn-sm';
+        del.textContent = 'Delete permanently';
+        del.onclick = function () { deleteReg(r, del); };
+        actions.appendChild(del);
       }
+      row.appendChild(actions);
 
       return row;
     }
 
     function cancelReg(r, btn) {
       var who = ((r.first_name || '') + ' ' + (r.last_name || '')).trim() || 'this registration';
-      if (!confirm('Cancel ' + who + '’s registration for "' + r.accommodation + '"? This frees the room.')) return;
+      if (!confirm('Cancel ' + who + '’s registration for "' + r.accommodation + '"? This frees the room. (Any Stripe refund must be issued in the Stripe dashboard.)')) return;
       btn.disabled = true;
       btn.textContent = 'Cancelling…';
       fetch('/api/registrations/' + r.id, { method: 'DELETE', headers: authHeaders() })
@@ -262,6 +471,84 @@
           showError('dashError', err.message);
         });
     }
+
+    function deleteReg(r, btn) {
+      var who = ((r.first_name || '') + ' ' + (r.last_name || '')).trim() || 'this registration';
+      if (!confirm('Permanently delete ' + who + '’s cancelled registration? This cannot be undone.')) return;
+      btn.disabled = true;
+      btn.textContent = 'Deleting…';
+      fetch('/api/registrations/' + r.id + '?permanent=1', { method: 'DELETE', headers: authHeaders() })
+        .then(function (res) {
+          if (!res.ok) return res.json().then(function (b) { throw new Error(b.error || 'Could not delete.'); });
+          load(false);
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Delete permanently';
+          showError('dashError', err.message);
+        });
+    }
+
+    // ---- Add registration form ----
+    var addForm = document.getElementById('addForm');
+    var RETREATS = ['July 31 – August 2, 2026', 'October 9–11, 2026', 'December 11–13, 2026',
+      'May 21–23, 2027', 'July 16–18, 2027', 'Sept 3–5, 2027'];
+    (function fillRetreats() {
+      var sel = document.getElementById('a_retreat');
+      sel.innerHTML = '<option value="">— Select —</option>' + RETREATS.map(function (r) {
+        return '<option>' + escapeHtml(r) + '</option>';
+      }).join('');
+    })();
+
+    function syncGuests() {
+      var n = Number(document.getElementById('a_occupancy').value) || 1;
+      var ensuite = document.getElementById('a_accommodation').value === 'Bedroom with ensuite bathroom';
+      var three = document.querySelector('#a_occupancy option[value="3"]');
+      three.disabled = !ensuite;
+      if (!ensuite && n === 3) { document.getElementById('a_occupancy').value = '2'; n = 2; }
+      document.getElementById('a_guest2').hidden = n < 2;
+      document.getElementById('a_guest3').hidden = n < 3;
+    }
+    document.getElementById('a_occupancy').addEventListener('change', syncGuests);
+    document.getElementById('a_accommodation').addEventListener('change', syncGuests);
+    syncGuests();
+
+    document.getElementById('addToggle').addEventListener('click', function () {
+      addForm.hidden = !addForm.hidden;
+      if (!addForm.hidden) addForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    document.getElementById('addCancel').addEventListener('click', function () { addForm.hidden = true; });
+
+    addForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      showError('addError', '');
+      var payload = {};
+      Array.prototype.forEach.call(addForm.elements, function (el) {
+        if (!el.name) return;
+        payload[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+      });
+      var submit = document.getElementById('addSubmit');
+      submit.disabled = true;
+      submit.textContent = 'Adding…';
+      fetch('/api/registrations', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+        body: JSON.stringify(payload)
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (b) {
+          if (!res.ok) throw new Error(b.error || 'Could not add the registration.');
+          addForm.reset();
+          syncGuests();
+          addForm.hidden = true;
+          load(false);
+        });
+      }).catch(function (err) {
+        showError('addError', err.message);
+      }).then(function () {
+        submit.disabled = false;
+        submit.textContent = 'Add registration';
+      });
+    });
 
     document.getElementById('unlock').addEventListener('click', unlock);
     document.getElementById('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') unlock(); });

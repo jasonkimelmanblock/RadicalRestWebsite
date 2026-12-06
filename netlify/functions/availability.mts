@@ -1,21 +1,14 @@
 // GET /api/availability
 // Returns live room availability for every retreat date, derived from the
-// number of confirmed registrations currently stored in the database.
+// confirmed (paid) registrations plus any unpaid registrations that are still
+// holding a room while the guest completes payment.
 import type { Config } from "@netlify/functions";
 import { getDatabase } from "@netlify/database";
-import { buildAvailability } from "../lib/retreats.mjs";
+import { currentAvailability } from "../lib/registration.mjs";
 
 export default async () => {
   try {
-    const db = getDatabase();
-    const counts = await db.sql`
-      SELECT retreat, accommodation, occupancy, mattress, COUNT(*)::int AS taken
-      FROM registrations
-      WHERE status <> 'cancelled'
-      GROUP BY retreat, accommodation, occupancy, mattress
-    `;
-
-    const payload = buildAvailability(counts);
+    const payload = await currentAvailability(getDatabase());
     return Response.json(payload, {
       headers: { "Cache-Control": "no-store" },
     });
