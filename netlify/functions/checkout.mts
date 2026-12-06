@@ -32,6 +32,8 @@ async function readBody(req: Request): Promise<Record<string, string>> {
   return Object.fromEntries(params.entries());
 }
 
+const RETURN_PATHS = ["/register", "/march19-21"];
+
 async function startCheckout(req: Request) {
   const data = await readBody(req);
   if (data["bot-field"]) return json({ error: "Unable to process registration." }, 400);
@@ -61,6 +63,9 @@ async function startCheckout(req: Request) {
   });
 
   const origin = new URL(req.url).origin;
+  // Send guests back to the page they registered from (e.g. a private
+  // date-specific registration link). Only known paths are allowed.
+  const returnPath = RETURN_PATHS.includes(data.return_path) ? data.return_path : "/register";
   try {
     const session = await stripeRequest("POST", "/checkout/sessions", {
       mode: "payment",
@@ -85,8 +90,8 @@ async function startCheckout(req: Request) {
         },
       ],
       expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
-      success_url: `${origin}/register?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/register?checkout=cancelled&hold=${holdToken}`,
+      success_url: `${origin}${returnPath}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${origin}${returnPath}?checkout=cancelled&hold=${holdToken}`,
     });
 
     await db.sql`UPDATE registrations SET stripe_session_id = ${session.id} WHERE id = ${id}`;

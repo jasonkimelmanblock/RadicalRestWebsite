@@ -1263,10 +1263,13 @@
     // Save the registration (held while unpaid) and get a Stripe Checkout
     // link. The registration is only confirmed once Stripe reports payment.
     var body = new URLSearchParams(new FormData(form)).toString();
+    var checkoutBody = privateRetreat
+      ? body + '&return_path=' + encodeURIComponent(privatePath)
+      : body;
     fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body
+      body: checkoutBody
     }).then(function(res) {
       return res.json().catch(function() { return {}; }).then(function(data) {
         if (!res.ok || !data.url) throw new Error(data.error || 'Could not start payment.');
@@ -1375,6 +1378,44 @@
       return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
     });
   }
+
+  // Private, date-specific registration links. These dates are not listed on
+  // the public registration page; visiting the link shows only that date and
+  // registrations flow into the same backend as every other retreat.
+  var PRIVATE_RETREATS = {
+    '/march19-21': { retreat: 'March 19–21, 2027', label: 'Sixth and I Retreat', main: 'March 19–21, 2027' }
+  };
+  var privatePath = window.location.pathname.replace(/\.html$/, '').replace(/\/+$/, '');
+  var privateRetreat = PRIVATE_RETREATS[privatePath] || null;
+
+  (function setupPrivateRetreat() {
+    if (!privateRetreat) return;
+    var meta = document.createElement('meta');
+    meta.name = 'robots'; meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    document.title = 'Register for ' + privateRetreat.retreat + ' — Radical Rest & Renewal';
+
+    var grid = document.getElementById('datesGrid');
+    grid.innerHTML =
+      '<div class="date-card" data-retreat="' + privateRetreat.retreat + '" onclick="selectDate(this)">' +
+        '<p class="date-label">' + privateRetreat.label + '</p>' +
+        '<p class="date-main">' + privateRetreat.main + '</p>' +
+        '<p class="date-sub">Friday 4:00pm – Sunday noon</p>' +
+        '<div class="date-avail">' +
+          '<span>1 ensuite bedroom</span>' +
+          '<span>4 shared-bath bedrooms</span>' +
+          '<span>3 glamping tents</span>' +
+        '</div>' +
+      '</div>';
+
+    var sel = document.getElementById('retreat-select');
+    sel.innerHTML = '<option value="' + privateRetreat.retreat + '">' + privateRetreat.retreat + '</option>';
+    sel.value = privateRetreat.retreat;
+    grid.querySelector('.date-card').classList.add('selected');
+    var notice = document.getElementById('selectedNotice');
+    notice.textContent = '❖ Selected: ' + privateRetreat.retreat;
+    notice.classList.add('visible');
+  })();
 
   buildAccomGrid();
   fetchAvailability();
