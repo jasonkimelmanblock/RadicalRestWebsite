@@ -1,23 +1,24 @@
 // Admin API for managing stored registrations.
 //
-//   GET    /api/registrations        -> list every registration
-//   DELETE /api/registrations/:id     -> cancel one registration (frees its room)
+//   GET    /api/registrations                 -> list every registration (all fields)
+//   POST   /api/registrations                 -> add a registration manually (no Stripe payment)
+//   DELETE /api/registrations/:id             -> cancel one registration (frees its room)
+//   DELETE /api/registrations/:id?permanent=1 -> permanently remove a cancelled registration
 //
-// Why this exists: new bookings flow in through Netlify Forms and are mirrored
-// into the `registrations` table by submission-created.mts, which is what
-// /api/availability counts. Netlify Forms does not notify the site when a
-// submission is deleted in the Forms UI, and submissions cannot be read back
-// from the Forms API at runtime — so deletions there can never reach the
-// database, and the booked room stays held forever. This endpoint makes the
-// database (the source of truth for availability) directly manageable, so an
-// administrator can release a room by cancelling its registration here.
+// The database is the source of truth for availability. Public registrations
+// are created by /api/checkout and confirmed once Stripe reports payment;
+// administrators can also add people directly here (e.g. paid by check, or
+// complimentary places) and cancel or remove registrations.
 //
 // Cancelling sets status = 'cancelled' rather than deleting the row, so the
-// record is preserved for reference; /api/availability already ignores any row
-// whose status is 'cancelled', so the room becomes available immediately.
+// record is preserved for reference; availability ignores cancelled rows, so
+// the room becomes available immediately.
 import type { Config, Context } from "@netlify/functions";
 import { getDatabase } from "@netlify/database";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { normalizeRegistration, insertRegistration, PENDING_HOLD_MINUTES } from "../lib/registration.mjs";
+
+const ADMIN_PAYMENT_STATUSES = ["paid_offline", "unpaid", "complimentary"];
 
 // Compare two secrets without leaking length/contents through timing. Hashing
 // first lets timingSafeEqual operate on equal-length buffers.
@@ -58,7 +59,17 @@ export default async (req: Request, context: Context) => {
     if (req.method === "GET") {
       const rows = await db.sql`
         SELECT id, retreat, accommodation, occupancy,
-               first_name, last_name, email, phone, status, created_at
+               first_name, last_name, email, phone,
+               guest2_first_name, guest2_last_name, guest2_email, guest2_phone,
+               guest3_first_name, guest3_last_name, guest3_email, guest3_phone,
+               mattress, how_heard, notes, price, deposit,
+               to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+               emergency_contact_name, emergency_contact_phone,
+               dietary_restrictions, accommodation_requests, medical_conditions,
+               motivation, questions,
+               commit_full_attendance, commit_tech_free, waiver_accepted, waiver_accepted_at,
+               status, payment_status, amount_paid, paid_at, source, created_at,
+               (status = 'pending_payment' AND created_at > now() - make_interval(mins => ${PENDING_HOLD_MINUTES}::int)) AS hold_active
         FROM registrations
         ORDER BY created_at DESC, id DESC
       `;
@@ -68,11 +79,51 @@ export default async (req: Request, context: Context) => {
       );
     }
 
+    if (req.method === "POST") {
+      let body: Record<string, unknown>;
+      try {
+        body = (await req.json()) as Record<string, unknown>;
+      } catch {
+        return Response.json({ error: "Invalid request." }, { status: 400 });
+      }
+      const { errors, values } = normalizeRegistration(body, { strict: false });
+      if (errors.length) return Response.json({ error: errors[0] }, { status: 400 });
+
+      const paymentStatus = ADMIN_PAYMENT_STATUSES.includes(String(body.payment_status))
+        ? String(body.payment_status)
+        : "unpaid";
+      const amountRaw = parseInt(String(body.amount_paid ?? ""), 10);
+      const amountPaid = Number.isFinite(amountRaw) && amountRaw >= 0 ? amountRaw : null;
+
+      const id = await insertRegistration(db, values, {
+        status: "confirmed",
+        payment_status: paymentStatus,
+        amount_paid: amountPaid,
+        paid_at: paymentStatus === "paid_offline" ? new Date().toISOString() : null,
+        source: "admin",
+      });
+      return Response.json({ ok: true, id }, { status: 201 });
+    }
+
     if (req.method === "DELETE") {
       const id = Number(context.params?.id);
       if (!Number.isInteger(id) || id <= 0) {
         return Response.json({ error: "Invalid registration id." }, { status: 400 });
       }
+
+      if (new URL(req.url).searchParams.get("permanent") === "1") {
+        const removed = await db.sql`
+          DELETE FROM registrations WHERE id = ${id} AND status = 'cancelled' RETURNING id
+        `;
+        if (removed.length === 0) {
+          return Response.json(
+            { error: "Only cancelled registrations can be permanently deleted." },
+            { status: 404 },
+          );
+        }
+        return Response.json({ ok: true, id });
+      }
+
       const updated = await db.sql`
         UPDATE registrations
         SET status = 'cancelled'

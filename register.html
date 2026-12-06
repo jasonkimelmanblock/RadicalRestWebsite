@@ -478,6 +478,9 @@
         <input type="hidden" name="accommodation" id="accommodationField">
         <input type="hidden" name="price" id="priceField">
         <input type="hidden" name="deposit" id="depositField">
+        <input type="hidden" name="registration_id">
+        <input type="hidden" name="payment_status">
+        <input type="hidden" name="amount_paid">
         <p style="display:none">
           <label>Don't fill this out if you're human: <input name="bot-field"></label>
         </p>
@@ -741,7 +744,7 @@
           </div>
         </div>
 
-        <p class="form-note">A $100 deposit per participant reserves your place and counts toward your contribution. Deposit instructions follow by email. At the close of the retreat, you are invited to contribute an additional amount at a level that feels meaningful to you.</p>
+        <p class="form-note">A $100 deposit per participant, paid securely through Stripe, is required to complete your registration and counts toward your contribution. At the close of the retreat, you are invited to contribute an additional amount at a level that feels meaningful to you.</p>
 
         <button class="stripe-btn" id="reserveBtn" type="button" onclick="handleBooking()">
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -753,7 +756,7 @@
         </button>
         <p class="stripe-notice">
           <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><path d="M6.5 1a5.5 5.5 0 100 11A5.5 5.5 0 006.5 1zm0 2.5a.75.75 0 110 1.5.75.75 0 010-1.5zm0 2.5a.5.5 0 01.5.5v3a.5.5 0 01-1 0v-3a.5.5 0 01.5-.5z" fill="currentColor"/></svg>
-          Your registration is saved securely. Deposit instructions follow by email.
+          You'll be taken to Stripe's secure checkout to pay your deposit. Your place is confirmed once payment is complete.
         </p>
         </form>
       </div>
@@ -1070,7 +1073,7 @@
       return;
     }
     var deposit = depositPerParticipant * currentOccupancy;
-    label.textContent = 'Reserve My Place — $' + deposit + ' Deposit';
+    label.textContent = 'Pay $' + deposit + ' Deposit & Reserve';
   }
 
   function selectDate(card) {
@@ -1255,24 +1258,101 @@
     var label = document.getElementById('reserveBtnLabel');
     var prevLabel = label.textContent;
     btn.disabled = true;
-    label.textContent = 'Saving your registration…';
+    label.textContent = 'Opening secure payment…';
 
-    // Submit to Netlify Forms. This records the submission and triggers the
-    // submission-created function, which persists the entry to the database.
-    fetch('/', {
+    // Save the registration (held while unpaid) and get a Stripe Checkout
+    // link. The registration is only confirmed once Stripe reports payment.
+    var body = new URLSearchParams(new FormData(form)).toString();
+    fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(new FormData(form)).toString()
+      body: body
     }).then(function(res) {
-      if (!res.ok) throw new Error('Submission failed: ' + res.status);
-      showRegistrationSuccess(fname, retreat, accomLabel(selectedAccom), deposit);
-      // Refresh availability so the just-booked room is reflected for others.
-      fetchAvailability();
+      return res.json().catch(function() { return {}; }).then(function(data) {
+        if (!res.ok || !data.url) throw new Error(data.error || 'Could not start payment.');
+        // Keep a copy so the form submission record can be sent after payment.
+        try { sessionStorage.setItem('rrr_registration_form', body); } catch (e) {}
+        window.location.href = data.url;
+      });
     }).catch(function(err) {
       btn.disabled = false;
       label.textContent = prevLabel;
-      alert('Something went wrong saving your registration. Please try again.');
+      alert(err.message || 'Something went wrong starting your payment. Please try again.');
+      fetchAvailability();
     });
+  }
+
+  // Handle the return trip from Stripe Checkout.
+  function handleCheckoutReturn() {
+    var params = new URLSearchParams(window.location.search);
+    var state = params.get('checkout');
+    if (!state) return;
+    history.replaceState(null, '', window.location.pathname + '#register');
+
+    if (state === 'cancelled') {
+      var hold = params.get('hold');
+      if (hold) {
+        fetch('/api/checkout/release', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hold: hold })
+        }).catch(function() {}).then(fetchAvailability);
+      }
+      var wrap = document.querySelector('.booking-form-wrap');
+      if (wrap) {
+        var msg = document.createElement('p');
+        msg.className = 'form-note';
+        msg.style.cssText = 'background:var(--straw);padding:.8rem 1rem;margin-bottom:1rem;';
+        msg.textContent = 'Payment was not completed, so your registration has not been confirmed. You can complete the form and try again whenever you are ready.';
+        wrap.insertBefore(msg, wrap.firstChild);
+        wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
+    if (state === 'success') {
+      var sessionId = params.get('session_id');
+      var wrap2 = document.querySelector('.booking-form-wrap');
+      if (wrap2) {
+        wrap2.innerHTML = '<h3>Confirming your payment…</h3><p class="form-subtitle">One moment, please.</p>';
+        wrap2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      fetch('/api/checkout/confirm?session_id=' + encodeURIComponent(sessionId || ''), { cache: 'no-store' })
+        .then(function(res) {
+          return res.json().then(function(data) {
+            if (!res.ok || !data.paid) throw new Error(data.error || 'Payment could not be confirmed.');
+            var r = data.registration;
+            recordFormSubmission(r);
+            showRegistrationSuccess(r.first_name, r.retreat, accomLabel(r.accommodation), r.amount_paid);
+            fetchAvailability();
+          });
+        })
+        .catch(function(err) {
+          if (wrap2) {
+            wrap2.innerHTML = '<h3>We couldn\'t confirm your payment yet</h3>' +
+              '<p class="form-note">' + escapeHtml(err.message) + ' If you were charged, your registration will be confirmed automatically — please reply to your Stripe receipt email if you have any questions.</p>';
+          }
+        });
+    }
+  }
+
+  // Send the paid registration to Netlify Forms so the usual submission record
+  // and email notification still happen.
+  function recordFormSubmission(r) {
+    var stored;
+    try { stored = sessionStorage.getItem('rrr_registration_form'); } catch (e) {}
+    if (!stored) return;
+    var data = new URLSearchParams(stored);
+    data.set('registration_id', String(r.id));
+    data.set('payment_status', 'paid');
+    data.set('amount_paid', String(r.amount_paid));
+    fetch('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: data.toString()
+    }).then(function() {
+      try { sessionStorage.removeItem('rrr_registration_form'); } catch (e) {}
+    }).catch(function() {});
   }
 
   // Replace the form with a confirmation message after a successful registration.
@@ -1283,8 +1363,8 @@
       '<h3>You\'re registered ✦</h3>' +
       '<p class="form-subtitle">Thank you, ' + escapeHtml(fname) + '.</p>' +
       '<p style="font-family:Crimson Pro,serif;font-size:1.05rem;line-height:1.7;color:var(--bark);margin-bottom:1rem;">' +
-        'Your place for <strong>' + escapeHtml(retreat) + '</strong> in the <strong>' + escapeHtml(accom) + '</strong> has been recorded. ' +
-        'A confirmation will follow by email with next steps for your $' + deposit + ' deposit.' +
+        'Your place for <strong>' + escapeHtml(retreat) + '</strong> in the <strong>' + escapeHtml(accom) + '</strong> is confirmed, and your $' + deposit + ' deposit has been received. ' +
+        'Stripe will email you a receipt.' +
       '</p>' +
       '<p class="form-note">We\'ve saved your details. If you need to make a change, just reply to your confirmation email.</p>';
     wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1298,5 +1378,6 @@
 
   buildAccomGrid();
   fetchAvailability();
+  handleCheckoutReturn();
 </script>
 </body>
