@@ -1,0 +1,13 @@
+ALTER TABLE "registrations" ADD COLUMN "guest2_how_heard" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_date_of_birth" date;
+ALTER TABLE "registrations" ADD COLUMN "guest2_emergency_contact_name" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_emergency_contact_phone" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_dietary_restrictions" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_accommodation_requests" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_medical_conditions" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_motivation" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_questions" text;
+ALTER TABLE "registrations" ADD COLUMN "guest2_commit_full_attendance" boolean DEFAULT false NOT NULL;
+ALTER TABLE "registrations" ADD COLUMN "guest2_commit_tech_free" boolean DEFAULT false NOT NULL;
+ALTER TABLE "registrations" ADD COLUMN "guest2_waiver_accepted" boolean DEFAULT false NOT NULL;
+ALTER TABLE "registrations" ADD COLUMN "guest2_waiver_accepted_at" timestamp;
