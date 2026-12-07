@@ -69,6 +69,13 @@ export default async (req: Request, context: Context) => {
                dietary_restrictions, accommodation_requests, medical_conditions,
                motivation, questions,
                commit_full_attendance, commit_tech_free, waiver_accepted, waiver_accepted_at,
+               guest2_how_heard,
+               to_char(guest2_date_of_birth, 'YYYY-MM-DD') AS guest2_date_of_birth,
+               guest2_emergency_contact_name, guest2_emergency_contact_phone,
+               guest2_dietary_restrictions, guest2_accommodation_requests, guest2_medical_conditions,
+               guest2_motivation, guest2_questions,
+               guest2_commit_full_attendance, guest2_commit_tech_free,
+               guest2_waiver_accepted, guest2_waiver_accepted_at,
                status, payment_status, amount_paid, paid_at, source, created_at,
                (status = 'pending_payment' AND created_at > now() - make_interval(mins => ${PENDING_HOLD_MINUTES}::int)) AS hold_active
         FROM registrations

@@ -154,6 +154,20 @@
             <div class="fld"><label>Last name</label><input name="guest2_last_name"></div>
             <div class="fld"><label>Email</label><input name="guest2_email" type="email"></div>
             <div class="fld"><label>Phone</label><input name="guest2_phone" type="tel"></div>
+            <div class="fld"><label>Date of birth</label><input name="guest2_date_of_birth" type="date"></div>
+            <div class="fld"><label>How they heard about us</label><input name="guest2_how_heard"></div>
+            <div class="fld"><label>Emergency contact name</label><input name="guest2_emergency_contact_name"></div>
+            <div class="fld"><label>Emergency contact phone</label><input name="guest2_emergency_contact_phone" type="tel"></div>
+            <div class="fld"><label>Dietary restrictions</label><textarea name="guest2_dietary_restrictions"></textarea></div>
+            <div class="fld"><label>Accommodation requests</label><textarea name="guest2_accommodation_requests"></textarea></div>
+            <div class="fld"><label>Medical conditions</label><textarea name="guest2_medical_conditions"></textarea></div>
+            <div class="fld"><label>Motivation</label><textarea name="guest2_motivation"></textarea></div>
+            <div class="fld"><label>Questions</label><textarea name="guest2_questions"></textarea></div>
+          </div>
+          <div class="checks" style="margin-top:1rem;">
+            <label><input type="checkbox" name="guest2_commit_full_attendance"> Guest 2 committed to full attendance</label>
+            <label><input type="checkbox" name="guest2_commit_tech_free"> Guest 2 committed to tech-free retreat</label>
+            <label><input type="checkbox" name="guest2_waiver_accepted"> Guest 2 waiver accepted</label>
           </div>
         </div>
         <div id="a_guest3" hidden>
@@ -368,6 +382,17 @@
         f('Name', ((r.guest2_first_name || '') + ' ' + (r.guest2_last_name || '')).trim());
         f('Email', r.guest2_email);
         f('Phone', r.guest2_phone);
+        f('Date of birth', r.guest2_date_of_birth);
+        f('How they heard', r.guest2_how_heard);
+        f('Emergency contact', [r.guest2_emergency_contact_name, r.guest2_emergency_contact_phone].filter(Boolean).join(' · '));
+        f('Dietary restrictions', r.guest2_dietary_restrictions);
+        f('Accommodation requests', r.guest2_accommodation_requests);
+        f('Medical conditions', r.guest2_medical_conditions);
+        f('Motivation', r.guest2_motivation);
+        f('Questions', r.guest2_questions);
+        f('Full attendance', yesNo(r.guest2_commit_full_attendance));
+        f('Tech-free', yesNo(r.guest2_commit_tech_free));
+        f('Waiver accepted', r.guest2_waiver_accepted ? 'Yes' + (r.guest2_waiver_accepted_at ? ' (' + fmtDate(r.guest2_waiver_accepted_at) + ')' : '') : 'No');
       }
       if (Number(r.occupancy) >= 3 || r.guest3_first_name) {
         sect('Guest 3');

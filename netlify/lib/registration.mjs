@@ -66,6 +66,13 @@ export function normalizeRegistration(d, { strict }) {
   });
   const g2 = guest(2);
   const g3 = guest(3);
+  const has2 = occupancy >= 2;
+  const g2text = (field) => (has2 ? clean(d[`guest2_${field}`]) : null);
+  const g2check = (field) => has2 && checked(d[`guest2_${field}`]);
+  const guest2WaiverAccepted = has2 && (
+    checked(d.guest2_waiver_accepted) ||
+    (checked(d.guest2_waiver_read_understood) && checked(d.guest2_waiver_adult) &&
+      checked(d.guest2_waiver_voluntary) && checked(d.guest2_waiver_maryland_law)));
 
   const waiverAccepted =
     checked(d.waiver_accepted) ||
@@ -89,6 +96,18 @@ export function normalizeRegistration(d, { strict }) {
     commit_full_attendance: checked(d.commit_full_attendance),
     commit_tech_free: checked(d.commit_tech_free),
     waiver_accepted: waiverAccepted,
+    guest2_how_heard: g2text("how_heard"),
+    guest2_date_of_birth: has2 ? isoDate(d.guest2_date_of_birth) : null,
+    guest2_emergency_contact_name: g2text("emergency_contact_name"),
+    guest2_emergency_contact_phone: g2text("emergency_contact_phone"),
+    guest2_dietary_restrictions: g2text("dietary_restrictions"),
+    guest2_accommodation_requests: g2text("accommodation_requests"),
+    guest2_medical_conditions: g2text("medical_conditions"),
+    guest2_motivation: g2text("motivation"),
+    guest2_questions: g2text("questions"),
+    guest2_commit_full_attendance: g2check("commit_full_attendance"),
+    guest2_commit_tech_free: g2check("commit_tech_free"),
+    guest2_waiver_accepted: guest2WaiverAccepted,
     deposit: DEPOSIT_PER_PARTICIPANT * occupancy,
   };
 
@@ -96,6 +115,16 @@ export function normalizeRegistration(d, { strict }) {
     if (!values.phone) errors.push("A phone number is required.");
     if (occupancy >= 2 && (!g2.first || !g2.last || !validEmail(g2.email) || !g2.phone)) {
       errors.push("Please complete the second guest's details.");
+    }
+    if (has2) {
+      if (!values.guest2_date_of_birth) errors.push("The second guest's date of birth is required.");
+      if (!values.guest2_emergency_contact_name || !values.guest2_emergency_contact_phone) {
+        errors.push("An emergency contact name and phone are required for the second guest.");
+      }
+      if (!values.guest2_commit_full_attendance || !values.guest2_commit_tech_free) {
+        errors.push("Please confirm both retreat commitments for the second guest.");
+      }
+      if (!guest2WaiverAccepted) errors.push("The second guest must accept every waiver acknowledgment.");
     }
     if (occupancy >= 3 && (!g3.first || !g3.last || !validEmail(g3.email) || !g3.phone)) {
       errors.push("Please complete the third guest's details.");
@@ -126,6 +155,12 @@ export async function insertRegistration(db, v, extra) {
       dietary_restrictions, accommodation_requests, medical_conditions,
       motivation, questions,
       commit_full_attendance, commit_tech_free, waiver_accepted, waiver_accepted_at,
+      guest2_how_heard, guest2_date_of_birth,
+      guest2_emergency_contact_name, guest2_emergency_contact_phone,
+      guest2_dietary_restrictions, guest2_accommodation_requests, guest2_medical_conditions,
+      guest2_motivation, guest2_questions,
+      guest2_commit_full_attendance, guest2_commit_tech_free,
+      guest2_waiver_accepted, guest2_waiver_accepted_at,
       status, payment_status, amount_paid, paid_at, source, hold_token
     ) VALUES (
       ${v.retreat}, ${v.accommodation}, ${v.occupancy},
@@ -138,6 +173,13 @@ export async function insertRegistration(db, v, extra) {
       ${v.motivation}, ${v.questions},
       ${v.commit_full_attendance}, ${v.commit_tech_free}, ${v.waiver_accepted},
       ${v.waiver_accepted ? new Date().toISOString() : null},
+      ${v.guest2_how_heard}, ${v.guest2_date_of_birth},
+      ${v.guest2_emergency_contact_name}, ${v.guest2_emergency_contact_phone},
+      ${v.guest2_dietary_restrictions}, ${v.guest2_accommodation_requests}, ${v.guest2_medical_conditions},
+      ${v.guest2_motivation}, ${v.guest2_questions},
+      ${v.guest2_commit_full_attendance}, ${v.guest2_commit_tech_free},
+      ${v.guest2_waiver_accepted},
+      ${v.guest2_waiver_accepted ? new Date().toISOString() : null},
       ${extra.status}, ${extra.payment_status ?? null}, ${extra.amount_paid ?? null},
       ${extra.paid_at ?? null}, ${extra.source}, ${extra.hold_token ?? null}
     )
@@ -177,6 +219,18 @@ export async function updateRegistration(db, id, v, pay) {
       commit_tech_free = ${v.commit_tech_free},
       waiver_accepted = ${v.waiver_accepted},
       waiver_accepted_at = CASE WHEN ${v.waiver_accepted}::boolean THEN COALESCE(waiver_accepted_at, now()) ELSE NULL END,
+      guest2_how_heard = ${v.guest2_how_heard},
+      guest2_date_of_birth = ${v.guest2_date_of_birth},
+      guest2_emergency_contact_name = ${v.guest2_emergency_contact_name},
+      guest2_emergency_contact_phone = ${v.guest2_emergency_contact_phone},
+      guest2_dietary_restrictions = ${v.guest2_dietary_restrictions},
+      guest2_accommodation_requests = ${v.guest2_accommodation_requests},
+      guest2_medical_conditions = ${v.guest2_medical_conditions},
+      guest2_motivation = ${v.guest2_motivation}, guest2_questions = ${v.guest2_questions},
+      guest2_commit_full_attendance = ${v.guest2_commit_full_attendance},
+      guest2_commit_tech_free = ${v.guest2_commit_tech_free},
+      guest2_waiver_accepted = ${v.guest2_waiver_accepted},
+      guest2_waiver_accepted_at = CASE WHEN ${v.guest2_waiver_accepted}::boolean THEN COALESCE(guest2_waiver_accepted_at, now()) ELSE NULL END,
       payment_status = CASE WHEN ${setPay}::boolean THEN ${pay.payment_status}::text ELSE payment_status END,
       paid_at = CASE
         WHEN ${setPay}::boolean AND ${pay.payment_status}::text = 'paid_offline' THEN COALESCE(paid_at, now())

@@ -579,31 +579,6 @@
             </div>
           </div>
 
-          <!-- Second guest fields -->
-          <div id="guest2Section" style="display:none;">
-            <p class="accom-section-title" style="margin-top:.5rem;">Second Guest Details</p>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="fname2">First Name</label>
-                <input type="text" id="fname2" name="guest2_first_name" placeholder="Guest 2 first name">
-              </div>
-              <div class="form-group">
-                <label for="lname2">Last Name</label>
-                <input type="text" id="lname2" name="guest2_last_name" placeholder="Guest 2 last name">
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="email2">Email Address</label>
-                <input type="email" id="email2" name="guest2_email" placeholder="guest2@example.com">
-              </div>
-              <div class="form-group">
-                <label for="phone2">Phone</label>
-                <input type="tel" id="phone2" name="guest2_phone" placeholder="(___) ___-____">
-              </div>
-            </div>
-          </div>
-
           <!-- Third guest fields (downstairs ensuite bedroom only) -->
           <div id="guest3Section" style="display:none;">
             <p class="accom-section-title" style="margin-top:.5rem;">Third Guest Details</p>
@@ -740,6 +715,117 @@
                 <input type="checkbox" class="waiver-check" name="waiver_maryland_law" value="yes">
                 <span>This agreement shall be governed by the laws of the State of Maryland.</span>
               </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECOND GUEST DETAILS (double occupancy) -->
+        <div id="guest2Section" style="display:none;">
+          <div class="form-divider"></div>
+          <p class="accom-section-title">Second Guest Details</p>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="fname2">First Name</label>
+              <input type="text" id="fname2" name="guest2_first_name" placeholder="Guest 2 first name">
+            </div>
+            <div class="form-group">
+              <label for="lname2">Last Name</label>
+              <input type="text" id="lname2" name="guest2_last_name" placeholder="Guest 2 last name">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="email2">Email Address</label>
+              <input type="email" id="email2" name="guest2_email" placeholder="guest2@example.com">
+            </div>
+            <div class="form-group">
+              <label for="phone2">Phone</label>
+              <input type="tel" id="phone2" name="guest2_phone" placeholder="(___) ___-____">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="how2">How did you hear about us?</label>
+              <select id="how2" name="guest2_how_heard">
+                <option value="">— Select one —</option>
+                <option>Friend or colleague</option>
+                <option>Social media</option>
+                <option>Email newsletter</option>
+                <option>Synagogue / community organization</option>
+                <option>Web search</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="dob2">Date of Birth</label>
+              <input type="date" id="dob2" name="guest2_date_of_birth">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="ecName2">Emergency Contact Name</label>
+              <input type="text" id="ecName2" name="guest2_emergency_contact_name" placeholder="Full name">
+            </div>
+            <div class="form-group">
+              <label for="ecPhone2">Emergency Contact Phone</label>
+              <input type="tel" id="ecPhone2" name="guest2_emergency_contact_phone" placeholder="(___) ___-____">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="dietary2">Dietary restrictions (all food is kosher)</label>
+            <textarea id="dietary2" name="guest2_dietary_restrictions" placeholder="Allergies, intolerances, or other dietary needs"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="accomRequests2">Physical or learning accommodations requests</label>
+            <textarea id="accomRequests2" name="guest2_accommodation_requests" placeholder="Anything that would help the second guest participate fully"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="medical2">Medical conditions</label>
+            <textarea id="medical2" name="guest2_medical_conditions" placeholder="Anything the facilitators should be aware of"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="motivation2">What is motivating you to attend the retreat? What do you hope to take away?</label>
+            <textarea id="motivation2" name="guest2_motivation"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="questions2">What questions do you have about the retreat that would be helpful to have addressed ahead of time?</label>
+            <textarea id="questions2" name="guest2_questions"></textarea>
+          </div>
+
+          <div class="commitments">
+            <div class="choice-list">
+              <label class="choice">
+                <input type="checkbox" id="commitAttend2" name="guest2_commit_full_attendance" value="yes">
+                <span>I commit to attend the retreat in its entirety from 4:00pm Friday until noon on Sunday.</span>
+              </label>
+              <label class="choice">
+                <input type="checkbox" id="commitTech2" name="guest2_commit_tech_free" value="yes">
+                <span>I commit to do my best to put my computer, phone and smart watches aside for the duration of the retreat. (In case of emergencies, a staff person will be contactable.)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="waiver">
+            <div class="waiver-ack" style="border-top:none;">
+              <p><strong>Second guest acknowledgment.</strong> Having read the Waiver, Release of Liability, and Assumption of Risk above, the second guest confirms that:</p>
+              <div class="choice-list">
+                <label class="choice">
+                  <input type="checkbox" class="guest2-waiver-check" name="guest2_waiver_read_understood" value="yes">
+                  <span>I have read and understood this agreement in its entirety;</span>
+                </label>
+                <label class="choice">
+                  <input type="checkbox" class="guest2-waiver-check" name="guest2_waiver_adult" value="yes">
+                  <span>I am 18 years of age or older;</span>
+                </label>
+                <label class="choice">
+                  <input type="checkbox" class="guest2-waiver-check" name="guest2_waiver_voluntary" value="yes">
+                  <span>I am signing voluntarily and freely, without duress or undue influence;</span>
+                </label>
+                <label class="choice">
+                  <input type="checkbox" class="guest2-waiver-check" name="guest2_waiver_maryland_law" value="yes">
+                  <span>This agreement shall be governed by the laws of the State of Maryland.</span>
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -1234,6 +1320,18 @@
     }
     var unchecked = Array.prototype.some.call(document.querySelectorAll('.waiver-check'), function(c) { return !c.checked; });
     if (unchecked) { alert('Please read the waiver and check every acknowledgment to complete your registration.'); return; }
+
+    if (currentOccupancy >= 2) {
+      if (!document.getElementById('dob2').value) { alert('Please enter the second guest\'s date of birth.'); return; }
+      if (!document.getElementById('ecName2').value.trim() || !document.getElementById('ecPhone2').value.trim()) {
+        alert('Please enter an emergency contact name and phone number for the second guest.'); return;
+      }
+      if (!document.getElementById('commitAttend2').checked || !document.getElementById('commitTech2').checked) {
+        alert('Please confirm both retreat commitments for the second guest.'); return;
+      }
+      var unchecked2 = Array.prototype.some.call(document.querySelectorAll('.guest2-waiver-check'), function(c) { return !c.checked; });
+      if (unchecked2) { alert('Please have the second guest check every waiver acknowledgment.'); return; }
+    }
 
     // Guard against booking something that is already fully booked.
     if (availabilityData && availabilityData.byRetreat[retreat]) {
