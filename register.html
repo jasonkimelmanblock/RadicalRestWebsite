@@ -445,17 +445,17 @@
 
       <section class="cost-section" aria-labelledby="cost-title">
         <h2 class="section-title" id="cost-title">Cost</h2>
-        <p>Our retreats include lodging, meals, and programming from Friday afternoon through Sunday midday. In a spirit of generosity, we are committed to making this experience accessible to everyone who wishes to join us, recognizing that each person’s financial circumstances are different.</p>
-        <p>To reserve your place, each participant makes a $100 deposit at registration. At the close of the retreat, each participant is invited to contribute an additional amount at a level that feels meaningful to them.</p>
-        <p id="contribution-guide">Suggested contributions per participant, including the deposit, by accommodation:</p>
+        <p>Our retreats include lodging, meals, and programming from Friday afternoon through Sunday midday. Grateful to have the resources and time to host them, we are committed to making this experience accessible to everyone who wishes to join us, recognizing that each person’s financial circumstances are different.</p>
+        <p>To reserve your place, each participant makes a $100 deposit at registration. At the close of the retreat, each participant is invited to offer their gratitude forward by contributing an additional amount at a level that feels right for them and their circumstances. To continue hosting retreats like these, we rely on financial support, and these offerings help make that possible.</p>
+        <p id="contribution-guide">Suggested total contributions below are for your reference. They are per participant, including the deposit, and by accommodation. Any amount, including the deposit alone, is welcome.</p>
         <div class="cost-table-wrap" role="region" aria-labelledby="contribution-guide" tabindex="0">
           <table class="cost-table" aria-describedby="contribution-guide">
             <thead><tr><td></td><th scope="col">Glamping tent</th><th scope="col">2nd floor Bedroom, shared bathroom</th><th scope="col">1st floor Bedroom with en suite bathroom</th></tr></thead>
             <tbody>
-              <tr><th scope="row">Supporter</th><td>$500</td><td>$800</td><td>$1,000</td></tr>
-              <tr><th scope="row">Friend</th><td>$350</td><td>$500</td><td>$750</td></tr>
-              <tr><th scope="row">Base</th><td>$200</td><td>$300</td><td>$500</td></tr>
-              <tr><th scope="row">Scholarship</th><td>$100</td><td>$150</td><td>$250</td></tr>
+              <tr><th scope="row">Sustaining</th><td>$500</td><td>$800</td><td>$1,000</td></tr>
+              <tr><th scope="row">Full Cost</th><td>$350</td><td>$500</td><td>$750</td></tr>
+              <tr><th scope="row">Shared Cost</th><td>$200</td><td>$300</td><td>$500</td></tr>
+              <tr><th scope="row">Subsidized</th><td>$100</td><td>$150</td><td>$250</td></tr>
               <tr><th scope="row">Work-Share</th><td colspan="3">Please <a href="mailto:radicalrestandrenewal@gmail.com">contact us directly</a> to discuss a work-share arrangement.</td></tr>
             </tbody>
           </table>
@@ -937,8 +937,8 @@
   const ENSUITE = 'Bedroom with ensuite bathroom';
   const SHARED_SINGLE_BED = 'single bed (shared room)';
   const accomConfig = [
-    { name: ENSUITE, label: 'Downstairs bedroom with ensuite bathroom', desc: 'Private bath · 1 queen / two twins', max: 3, rooms: 1, maxGuests: 3 },
-    { name: 'Bedroom with shared bathroom', label: 'Upstairs bedroom with shared bathroom', desc: 'Shared bath · 1 bed', max: 4, rooms: 4, maxGuests: 2 },
+    { name: ENSUITE, label: 'Spacious 1st floor bedroom with ensuite bathroom', desc: 'Private bath · 1 queen or 2 twins', max: 3, rooms: 1, maxGuests: 3 },
+    { name: 'Bedroom with shared bathroom', label: '2nd floor bedroom with shared bathroom', desc: 'Shared bath · 1 bed', max: 4, rooms: 4, maxGuests: 2 },
     { name: 'Glamping tent', label: 'Glamping tent', desc: 'Outdoor · Meadow views', max: 3, rooms: 3, maxGuests: 2 }
   ];
   function accomLabel(name) {
@@ -1307,7 +1307,7 @@
     }
 
     if (selectedAccom === ENSUITE && currentOccupancy >= 2 && !ensuiteWholeRoomFree()) {
-      alert('Sorry — a bed in the downstairs bedroom is already reserved for this date, so it can only be booked as a single bed.');
+      alert('Sorry — a bed in the 1st floor bedroom is already reserved for this date, so it can only be booked as a single bed.');
       return;
     }
 
